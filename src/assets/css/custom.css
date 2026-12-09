@@ -1,0 +1,10 @@
+/* --- My Account > Overview, Fees card ------------------------------------- */
+/* Each fee is: h3 (fee type), p (title), p (amount), p (date).
+   Moves the fee type, title and amount up 10px and the date down 10px.
+   !important is needed: NDE's own component styles set these margins to 0. */
+nde-fines-overview li .item-details > h3 {
+  margin-top: -10px !important;
+}
+nde-fines-overview li .item-details > p:last-of-type {
+  margin-top: 20px !important; /* 10px to undo the h3 shift, 10px down */
+}
