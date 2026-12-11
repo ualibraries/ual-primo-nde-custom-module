@@ -3,17 +3,22 @@ import { ACCOUNT_RULES, AccountRule } from './account-rules';
 
 /**
  * UA Account
- * Applies all of our My Account changes. The changes themselves are rules
- * in account-rules.ts: add new ones there, not here.
+ * Applies all of our My Account and Settings changes. The changes themselves
+ * are rules in account-rules.ts: add new ones there, not here.
  *
- * Hook: 'nde-account-top' - inside <nde-account>, which wraps every My
- *   Account section (Overview, Loans, Requests, Fines...) through its
- *   router outlet. One instance covers the whole account area.
+ * Hooks (one instance per page; ROOTS lists the elements it watches):
+ * - 'nde-account-top': inside <nde-account>, which wraps every My Account
+ *   section (Overview, Loans, Requests, Fines...) through its router outlet.
+ * - 'nde-personal-info-top': inside <nde-personal-info>, the Settings page
+ *   (/nde/settings). It's its own route, outside <nde-account>.
  *
  * NDE components re-render their content whenever their data changes, which
- * would undo a one-time edit. So this component watches <nde-account> with
- * a MutationObserver and runs the rules again after every change.
+ * would undo a one-time edit. So this component watches its root with a
+ * MutationObserver and runs the rules again after every change.
  */
+
+/** The NDE elements this component can be placed in, one per hook. */
+const ROOTS = 'nde-account, nde-personal-info';
 
 /** Runs every rule on the matching elements under `root`. Exported for testing. */
 export function applyRules(root: ParentNode, rules: AccountRule[] = ACCOUNT_RULES): void {
@@ -41,7 +46,7 @@ export class UaAccountComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const self: HTMLElement = this.el.nativeElement;
-    const root = self.closest('nde-account') ?? self.parentElement;
+    const root = self.closest(ROOTS) ?? self.parentElement;
     if (!root) return;
 
     applyRules(root);
