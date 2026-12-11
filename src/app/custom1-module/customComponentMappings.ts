@@ -8,4 +8,6 @@ export const selectorComponentMap = new Map<string, any>([
   ['nde-search-filters-side-nav-top', UaExternalSearchComponent],
   // My Account changes (rules in ua-account/account-rules.ts), all sections
   ['nde-account-top', UaAccountComponent],
+  // Settings page changes (same rules file): it's a separate route, outside nde-account
+  ['nde-personal-info-top', UaAccountComponent],
 ]);
