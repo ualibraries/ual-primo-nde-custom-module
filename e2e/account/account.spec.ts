@@ -18,6 +18,33 @@ test.describe('My Account', () => {
     await expect(page.locator('nde-account-overview')).toBeVisible();
   });
 
+  test.describe('Settings page', () => {
+    test.beforeEach(async ({ page }) => {
+      // Settings is its own route, /nde/settings, outside <nde-account>.
+      await page.goto(ndeUrl('settings'));
+      await waitForNdeApp(page);
+      await expect(page.locator('nde-personal-info')).toBeVisible();
+    });
+
+    test('has no "Update login credentials" button', async ({ page }) => {
+      await expect(page.locator('nde-personal-settings')).toBeVisible();
+      await expect(page.locator('[data-qa="settings-update-login-btn"]')).toBeHidden();
+    });
+
+    test('shows no patron group', async ({ page }) => {
+      await expect(page.locator('[data-qa="nde.details.patron.expirydate"]')).toBeVisible();
+      await expect(page.locator('[data-qa="nde.details.patron.group"]')).toBeHidden();
+    });
+
+    test('"My email" can\'t be edited, other fields can', async ({ page }) => {
+      // The pencil button in the Personal details card switches to edit mode.
+      await page.locator('nde-personal-details-view .header-container button').click();
+      const email = page.locator('nde-personal-details-edit [data-qa="nui.details.mailing"] input');
+      await expect(email).not.toBeEditable();
+      await expect(page.locator('nde-personal-details-edit [data-qa="nui.details.phoneNumberSection"] input')).toBeEditable();
+    });
+  });
+
   // TODO: tests for the My Account customizations on this branch, e.g.
   // test('shows our component in the loans section', async ({ page }) => { ... });
 });
