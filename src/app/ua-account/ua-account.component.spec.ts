@@ -11,9 +11,16 @@ describe('stripOverdueDate', () => {
     expect(stripOverdueDate('Overdue: 12/01/2026. Potential fee: 5.00')).toBe('Overdue. Potential fee: 5.00');
   });
 
-  it('leaves other lines alone', () => {
-    expect(stripOverdueDate('Due Date: 12/20/2026')).toBeNull();
+  it('drops the date after any label', () => {
+    expect(stripOverdueDate('Due Date: 12/20/2026')).toBe('Due Date');
+    expect(stripOverdueDate('Recalled - due: 2026-12-20, 11:59 PM')).toBe('Recalled - due');
+    expect(stripOverdueDate('  Overdue since: 01.12.2026  ')).toBe('Overdue since');
+  });
+
+  it('leaves lines without a date alone', () => {
     expect(stripOverdueDate('Overdue')).toBeNull();
+    expect(stripOverdueDate('Overdue. Potential fee: 5.00')).toBeNull();
+    expect(stripOverdueDate('A title')).toBeNull();
   });
 });
 
@@ -33,11 +40,11 @@ describe('applyRules', () => {
     return root;
   }
 
-  it('changes overdue lines on the Loans and Overview pages, and nothing else', () => {
+  it('changes due lines on the Overview Loans card only, leaving the Loans page alone', () => {
     const root = accountPage();
     applyRules(root);
     const spans = Array.from(root.querySelectorAll('span')).map(s => s.textContent);
-    expect(spans).toEqual(['Overdue', 'Due Date: 12/20/2026', 'Overdue']);
+    expect(spans).toEqual(['Overdue: 12/01/2026, 23:59', 'Due Date: 12/20/2026', 'Overdue']);
     expect(root.querySelector('h3')!.textContent).toBe('A title');
   });
 
@@ -50,5 +57,72 @@ describe('applyRules', () => {
     ]);
     expect(root.querySelector('h3')!.textContent).toBe('changed');
     expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe('Settings page rules', () => {
+  // Trimmed from NDE's templates for <nde-personal-info> (/nde/settings).
+  function settingsPage(): HTMLElement {
+    const root = document.createElement('nde-personal-info');
+    root.innerHTML = `
+      <nde-personal-details-view>
+        <div class="flex-row user-Expiration-date-and-patron-group">
+          <div data-qa="nde.details.patron.expirydate" class="flex-row user-Expiration-date">Expires 06/30/2027</div>
+          <div data-qa="nde.details.patron.group" class="flex-row">Undergraduate</div>
+        </div>
+        <div data-qa="nui.details.mailing" class="flex-row"><span class="user-email">wildcat@arizona.edu</span></div>
+      </nde-personal-details-view>
+      <nde-personal-details-edit>
+        <div data-qa="nui.details.mailing"><input formcontrolname="email" value="wildcat@arizona.edu"></div>
+        <div data-qa="nui.details.phoneNumberSection"><input formcontrolname="phone" value="520-555-0100"></div>
+      </nde-personal-details-edit>
+      <nde-personal-settings>
+        <button data-qa="settings-update-login-btn">Update login credentials</button>
+        <mat-slide-toggle data-qa="use_extend_session_toggle"></mat-slide-toggle>
+      </nde-personal-settings>`;
+    document.body.appendChild(root); // so getComputedStyle works
+    return root;
+  }
+
+  const isHidden = (root: HTMLElement, selector: string) =>
+    getComputedStyle(root.querySelector(selector)!).display === 'none';
+
+  let root: HTMLElement;
+  beforeEach(() => {
+    root = settingsPage();
+    applyRules(root);
+  });
+  afterEach(() => root.remove());
+
+  it('hides the "Update login credentials" button and nothing else in the card', () => {
+    expect(isHidden(root, '[data-qa="settings-update-login-btn"]')).toBeTrue();
+    expect(isHidden(root, '[data-qa="use_extend_session_toggle"]')).toBeFalse();
+  });
+
+  it('hides the patron group but keeps the expiry date', () => {
+    expect(isHidden(root, '[data-qa="nde.details.patron.group"]')).toBeTrue();
+    expect(isHidden(root, '[data-qa="nde.details.patron.expirydate"]')).toBeFalse();
+  });
+
+  it('makes "My email" read-only in edit mode, and only that field', () => {
+    const email = root.querySelector<HTMLInputElement>('nde-personal-details-edit input[formcontrolname="email"]')!;
+    const phone = root.querySelector<HTMLInputElement>('nde-personal-details-edit input[formcontrolname="phone"]')!;
+    expect(email.readOnly).toBeTrue();
+    expect(email.value).toBe('wildcat@arizona.edu');
+    expect(phone.readOnly).toBeFalse();
+  });
+
+  it('keeps the email visible in view mode', () => {
+    expect(isHidden(root, 'nde-personal-details-view [data-qa="nui.details.mailing"]')).toBeFalse();
+  });
+
+  it('changes nothing when run again, so the MutationObserver does not loop', () => {
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver(records => changes.push(...records));
+    observer.observe(root, { attributes: true, childList: true, subtree: true, characterData: true });
+    applyRules(root);
+    changes.push(...observer.takeRecords());
+    observer.disconnect();
+    expect(changes).toEqual([]);
   });
 });
