@@ -40,11 +40,11 @@ describe('applyRules', () => {
     return root;
   }
 
-  it('changes due lines on the Overview Loans card only, leaving the Loans page alone', () => {
+  it('drops the date from due lines on the Loans page items and the Overview Loans card', () => {
     const root = accountPage();
     applyRules(root);
     const spans = Array.from(root.querySelectorAll('span')).map(s => s.textContent);
-    expect(spans).toEqual(['Overdue: 12/01/2026, 23:59', 'Due Date: 12/20/2026', 'Overdue']);
+    expect(spans).toEqual(['Overdue', 'Due Date', 'Overdue']);
     expect(root.querySelector('h3')!.textContent).toBe('A title');
   });
 

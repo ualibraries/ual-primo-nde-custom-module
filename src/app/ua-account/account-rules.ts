@@ -66,10 +66,15 @@ export const ACCOUNT_RULES: AccountRule[] = [
     // NDE writes the whole line into one <span> as
     //   label + ': ' + date [+ ', ' + hour] [+ '. Potential fee: X']
     // so CSS can't hide just the date. Whatever the label says
-    // ("Overdue", "Due Date", ...), only the label is kept. The Loans page
-    // itself keeps the full line, since that is where patrons look up dates.
+    // ("Overdue", "Due Date", ...), only the label is kept.
     description: 'Loan due lines on the Overview Loans card show just their label, without the date',
     selector: 'nde-loans-overview .item-details > span', // Overview page, Loans card
+    apply: el => setText(el, stripOverdueDate(el.textContent ?? '')),
+  },
+  {
+    // Same line, same format, on each item of the Loans page.
+    description: 'Loan due lines on the Loans page items show just their label, without the date',
+    selector: 'nde-loan-item [data-qa="loans-item-due-indication"] > span', // Loans page, each item
     apply: el => setText(el, stripOverdueDate(el.textContent ?? '')),
   },
   {
