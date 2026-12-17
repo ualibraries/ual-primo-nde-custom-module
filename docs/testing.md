@@ -95,3 +95,11 @@ Until `.env` has credentials, the login step and the account tests show as skipp
 - **The tests depend on the live Ex Libris sandbox.** They need network access, and an Ex Libris release can break them even when our code hasn't changed. If a test starts failing, check the sandbox directly before assuming our module is at fault (see [Troubleshooting](troubleshooting.md)).
 - **When a test fails**, the run saves a screenshot and a trace in `test-results/`. `npx playwright show-trace <path>/trace.zip` replays the test step by step, with the DOM, console and network at each point.
 - **Tests run two at a time** to go easy on the sandbox. In CI (`CI=true`) they run one at a time with one retry, and never reuse an existing server.
+
+## CI
+
+[.github/workflows/integration-tests.yml](../.github/workflows/integration-tests.yml) runs the integration tests on every push to `main`. You can also start it by hand from the repo's **Actions** tab (**Run workflow**).
+
+- The HTML report is uploaded as the `playwright-report` artifact on every run. When a test fails, the `test-results` artifact has the screenshots and traces.
+- The My Account tests run only if the repo has `NDE_PATRON_USER` and `NDE_PATRON_PASSWORD` secrets (**Settings → Secrets and variables → Actions**). Without them those tests are skipped, just as they are locally without `.env`.
+- Because the tests use the live sandbox, a failed run can come from an Ex Libris change rather than ours. Check the report before reverting anything.
