@@ -48,6 +48,38 @@ describe('applyRules', () => {
     expect(root.querySelector('h3')!.textContent).toBe('A title');
   });
 
+  it('keeps a link inside a due line, and leaves it alone on a second run', () => {
+    const root = document.createElement('nde-account');
+    root.innerHTML = `
+      <nde-loan-item>
+        <div data-qa="loans-item-due-indication"><span>Overdue: 12/01/2026, 23:59 <a href="#">When should I return this?</a></span></div>
+      </nde-loan-item>`;
+    applyRules(root);
+    // The component re-runs rules after every change: a second run must change nothing.
+    applyRules(root);
+    const span = root.querySelector('span')!;
+    expect(span.querySelector('a')?.textContent).toBe('When should I return this?');
+    expect(span.textContent).toBe('Overdue When should I return this?');
+  });
+
+  it('drops a date that NDE split across several text nodes', () => {
+    const root = document.createElement('nde-account');
+    root.innerHTML = `<nde-loans-overview><a class="item-details"><h3>A title</h3><span></span></a></nde-loans-overview>`;
+    const span = root.querySelector('span')!;
+    // As Angular renders "{{ label }}: <!--if-->{{ date }}, {{ hour }} <a>...</a>"
+    span.append('Overdue', ': ', document.createComment(''), '12/01/2026', ', 23:59', ' ');
+    const link = document.createElement('a');
+    link.textContent = 'When should I return this?';
+    span.append(link);
+
+    applyRules(root);
+    // The component re-runs rules after every change: a second run must change nothing.
+    applyRules(root);
+    expect(span.textContent).toBe('Overdue When should I return this?');
+    expect(span.querySelector('a')).toBe(link);
+    expect(root.querySelector('h3')!.textContent).toBe('A title');
+  });
+
   it('keeps going when one rule throws', () => {
     const root = accountPage();
     spyOn(console, 'error');

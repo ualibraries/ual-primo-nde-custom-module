@@ -39,10 +39,19 @@ export function hide(el: HTMLElement): void {
 // --- Loan due lines: label without the date ----------------------------------
 
 /**
- * "<label>: <date>[, <hour>][. <rest>]", whatever the label says.
+ * "<label>: <date>[, <hour>]" at the start of a line, whatever the label says.
+ * Group 1 is the label, group 2 the part to drop (": " + date + hour).
  * Date: 12/01/2026, 2026-12-01 or 01.12.2026. Hour: 23:59 or 11:59 PM.
  */
-const LABEL_DATE = /^(.+?):\s*\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}(?:,?\s*\d{1,2}:\d{2}(?:\s*[AP]M)?)?\.?\s*(.*)$/i;
+const LABEL_DATE = /^(\s*\S[^]*?)(:\s*\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}(?:,?\s*\d{1,2}:\d{2}(?:\s*[AP]M)?)?)/i;
+
+/** Where the date to drop is in `text`, as [start, end), or null if there is none. */
+function dateRange(text: string): [number, number] | null {
+  const match = LABEL_DATE.exec(text);
+  if (!match) return null;
+  const start = match[1].length;
+  return [start, start + match[2].length];
+}
 
 /**
  * Drops the date (and hour) after any label, keeping the label and anything
@@ -53,10 +62,34 @@ const LABEL_DATE = /^(.+?):\s*\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}(?:,?\s*\d{1,2}:\d{
  * Returns null for text with no date after a label (including already changed text).
  */
 export function stripOverdueDate(text: string): string | null {
-  const match = LABEL_DATE.exec(text.trim());
-  if (!match) return null;
-  const [, label, rest] = match;
-  return rest ? `${label}. ${rest}` : label;
+  const range = dateRange(text);
+  if (!range) return null;
+  return (text.slice(0, range[0]) + text.slice(range[1])).trim();
+}
+
+/**
+ * Drops the date from a due line in place. The date is found in the line's
+ * whole text, since NDE can split it across several text nodes, and only
+ * those characters are removed from the text nodes. Elements inside the line,
+ * such as NDE's "When should I return this?" link, are kept: setting
+ * textContent would delete them.
+ */
+export function stripDateInPlace(el: HTMLElement): void {
+  const nodes: Text[] = [];
+  const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
+
+  const range = dateRange(nodes.map(n => n.data).join(''));
+  if (!range) return; // no date, or already changed
+  const [start, end] = range;
+
+  let offset = 0;
+  for (const node of nodes) {
+    const from = Math.max(start - offset, 0);
+    const to = Math.min(end - offset, node.data.length);
+    offset += node.data.length;
+    if (from < to) node.data = node.data.slice(0, from) + node.data.slice(to);
+  }
 }
 
 // --- The rules ---------------------------------------------------------------
@@ -66,16 +99,18 @@ export const ACCOUNT_RULES: AccountRule[] = [
     // NDE writes the whole line into one <span> as
     //   label + ': ' + date [+ ', ' + hour] [+ '. Potential fee: X']
     // so CSS can't hide just the date. Whatever the label says
-    // ("Overdue", "Due Date", ...), only the label is kept.
+    // ("Overdue", "Due Date", ...), only the label is kept. The line can
+    // also hold a link ("When should I return this?"), so only the text is
+    // edited, never the whole span.
     description: 'Loan due lines on the Overview Loans card show just their label, without the date',
     selector: 'nde-loans-overview .item-details > span', // Overview page, Loans card
-    apply: el => setText(el, stripOverdueDate(el.textContent ?? '')),
+    apply: stripDateInPlace,
   },
   {
     // Same line, same format, on each item of the Loans page.
     description: 'Loan due lines on the Loans page items show just their label, without the date',
     selector: 'nde-loan-item [data-qa="loans-item-due-indication"] > span', // Loans page, each item
-    apply: el => setText(el, stripOverdueDate(el.textContent ?? '')),
+    apply: stripDateInPlace,
   },
   {
     // Settings page, "Personal settings" card.
